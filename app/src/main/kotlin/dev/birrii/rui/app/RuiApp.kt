@@ -1,74 +1,100 @@
 package dev.birrii.rui.app
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import dev.birrii.rui.R
-import dev.birrii.rui.feature.bootstrap.BootstrapUiState
-import top.yukonga.miuix.kmp.basic.Card
+import dev.birrii.rui.domain.model.RuiConfig
+import dev.birrii.rui.domain.model.ThemeMode
+import dev.birrii.rui.feature.diagnostics.DiagnosticsScreen
+import dev.birrii.rui.feature.home.HomeScreen
+import dev.birrii.rui.feature.settings.SettingsScreen
+import dev.birrii.rui.feature.tweaks.TweaksScreen
+import dev.birrii.rui.ui.navigation.RuiDestination
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.NavigationBar
+import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 
 @Composable
-fun RuiApp(state: BootstrapUiState) {
-    val scrollBehavior = MiuixScrollBehavior()
+fun RuiApp(
+    config: RuiConfig,
+    onThemeModeChange: (ThemeMode) -> Unit,
+) {
+    val destinations = RuiDestination.entries
+    val pagerState = rememberPagerState(pageCount = { destinations.size })
+    val scope = rememberCoroutineScope()
+    val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
+
+    val current = destinations[pagerState.currentPage]
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = stringResource(R.string.bootstrap_title),
-                subtitle = stringResource(R.string.bootstrap_subtitle),
+                title = "RUI-Tweak",
+                largeTitle = "RUI-Tweak",
+                subtitle = current.subtitle(),
                 scrollBehavior = scrollBehavior,
             )
         },
+        bottomBar = {
+            NavigationBar {
+                destinations.forEachIndexed { index, destination ->
+                    NavigationBarItem(
+                        selected = pagerState.currentPage == index,
+                        onClick = {
+                            scope.launch { pagerState.animateScrollToPage(index) }
+                        },
+                        icon = destination.icon,
+                        label = destination.label,
+                    )
+                }
+            }
+        },
     ) { padding ->
-        BootstrapScreen(
-            state = state,
+        HorizontalPager(
+            state = pagerState,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
-        )
+                .padding(top = padding.calculateTopPadding()),
+            contentPadding = PaddingValues(bottom = padding.calculateBottomPadding()),
+            beyondViewportPageCount = 1,
+            userScrollEnabled = true,
+        ) { page ->
+            val pageModifier = Modifier.fillMaxSize()
+            when (destinations[page]) {
+                RuiDestination.HOME -> HomeScreen(
+                    config = config,
+                    onOpenDestination = { dest ->
+                        val idx = destinations.indexOf(dest)
+                        if (idx >= 0) scope.launch { pagerState.animateScrollToPage(idx) }
+                    },
+                    modifier = pageModifier,
+                )
+
+                RuiDestination.TWEAKS -> TweaksScreen(modifier = pageModifier)
+                RuiDestination.DIAGNOSTICS -> DiagnosticsScreen(modifier = pageModifier)
+                RuiDestination.SETTINGS -> SettingsScreen(
+                    config = config,
+                    onThemeModeChange = onThemeModeChange,
+                    modifier = pageModifier,
+                )
+            }
+        }
     }
 }
 
-@Composable
-private fun BootstrapScreen(
-    state: BootstrapUiState,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        SmallTitle(text = "Status")
-        Card(
-            insideMargin = PaddingValues(16.dp),
-        ) {
-            Text(text = stringResource(R.string.bootstrap_status))
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(text = stringResource(R.string.bootstrap_body))
-        }
-
-        SmallTitle(text = "Build identity")
-        Card(
-            insideMargin = PaddingValues(16.dp),
-        ) {
-            Text(text = "App: ${state.appName}")
-            Text(text = "Version: ${state.versionName}")
-            Text(text = "Config loaded: ${state.configLoaded}")
-            Text(text = "Schema: ${state.schemaVersion}")
-            Text(text = "Profiles: ${state.profileCount}")
-            Text(text = "Theme mode: ${state.themeMode}")
-        }
-    }
+private fun RuiDestination.subtitle(): String = when (this) {
+    RuiDestination.HOME -> "Overview"
+    RuiDestination.TWEAKS -> "Approved feature catalog"
+    RuiDestination.DIAGNOSTICS -> "Read-only device snapshot"
+    RuiDestination.SETTINGS -> "Preferences"
 }
