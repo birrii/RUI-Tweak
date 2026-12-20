@@ -66,6 +66,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.miuix.ui.android)
+    implementation(libs.miuix.icons.android)
     implementation(libs.libsu.core)
 
     testImplementation(libs.junit4)
