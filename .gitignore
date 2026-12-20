@@ -1,6 +1,9 @@
 # Local-only reference repositories (third-party research only; never commit)
 /references/
 
+# Local-only device diagnostics (raw dumps/logs/captures; never commit)
+/diagnostics/
+
 # Android / Gradle build artifacts
 .gradle/
 **/build/

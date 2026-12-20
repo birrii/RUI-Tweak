@@ -18,11 +18,11 @@ Workspace: `C:\Users\birrisme\RUI-Tweak`. Ba clone bên dưới khớp với rem
 
 **Lưu ý Windows:** Blurnie theo dõi cả `.Github/workflows/update-json.yml` và `.github/workflows/update-json.yml`. Hai blob nguyên gốc vẫn nằm trong Git; NTFS chỉ hiện được một bản, nên `git status` báo đường dẫn `.Github` modified ngay sau clone. Đọc blob theo đúng chữ hoa/thường bằng `git show HEAD:<path>`; không sửa hay reset clone vì dòng báo này.
 
-## Thiết bị: đã biết và chưa biết
+## Thiết bị: baseline đã xác minh (primary target)
 
-- [Thông số Realme 14x 5G](https://www.realme.com/in/realme-14x-5g/specs) công bố **Dimensity 6300**, không phải 6360 như mô tả ban đầu, và màn hình **tối đa 120 Hz**. Chưa xác minh mã RMX, khu vực, build fingerprint, bản Realme UI 7.0 đang cài, kernel/KMI, trạng thái KernelSU hay các mode mà máy người dùng thực sự cung cấp.
-- Không suy diễn hỗ trợ tính năng ColorOS từ tên Realme UI, số phiên bản Android, quyền root hay việc đọc lại đúng một khóa đã ghi. Cần xác nhận tác dụng thực tế và khả năng khôi phục trên đúng model/build.
-- Ưu tiên chế độ Auto/High có sẵn của ROM. Chỉ nghiên cứu điều khiển tần số quét sau khi đo mode thực, FPS/frame pacing, nhiệt và điện năng; 120 Hz không đồng nghĩa 120 FPS. Không ghi `min_refresh_rate`/`peak_refresh_rate` theo giả định, không ép xung màn hình hay vượt chính sách Battery Saver/nhiệt.
+- Đã có baseline vệ sinh cho thiết bị thử nghiệm chính: **realme 14x 5G / RMX3943 / RE6092 / RMX3943EEA**, Android 16 (API 36), Oplus ROM `V16.0.0`, firmware `RMX3943_16.0.5.1310(EX01)`, security patch `2026-11-01`. Xem [docs/DEVICE_BASELINE.md](docs/DEVICE_BASELINE.md).
+- Quan sát ADB đã xác minh: kernel `5.15.197-android13-8-o-g8297879b45c5` (SMP PREEMPT), SELinux Enforcing, `MT6835`/`MT6835T` (không suy ra tên thương mại Dimensity chỉ từ định danh này), `720x1604@320dpi`, mode vật lý `50/60/90/120.00001 Hz`, `ARR=false`, `VRR=false`, default display config peak `90 Hz`. Settings quan sát: `peak_refresh_rate=120.00001`, `min_refresh_rate=null`, `user_refresh_rate=null`, `window_animation_scale=1.0`, `transition_animation_scale=1.0`, `animator_duration_scale=null` (`null` = giá trị vắng mặt, không phải `0`; không coi là mặc định gốc).
+- Thiết bị này là **mục tiêu thử nghiệm chính**, không phải thiết bị được hỗ trợ duy nhất. KernelSU-based được người dùng báo cáo nhưng chưa xác minh ở mức ứng dụng (manager/`su`/UID/revocation). Vẫn phải xác nhận tác dụng thực tế và rollback trên đúng model/build; ưu tiên Auto/High của ROM, không ghi refresh rate theo giả định, không vượt Battery Saver/nhiệt, giữ SELinux Enforcing.
 
 ## Quyết định kiến trúc đã chốt trong đề xuất
 
@@ -40,7 +40,8 @@ Workspace: `C:\Users\birrisme\RUI-Tweak`. Ba clone bên dưới khớp với rem
 
 ## Tài liệu nguồn để mở trong workspace
 
-- [ARCHITECTURE.md](ARCHITECTURE.md) và [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md): ranh giới thành phần, quy trình ghi/rollback và tiêu chí qua từng mốc.
-- [COMPATIBILITY.md](COMPATIBILITY.md): bằng chứng thiết bị, ROM, KernelSU, refresh và các câu hỏi còn mở.
-- [REPOSITORY_ANALYSIS.md](REPOSITORY_ANALYSIS.md), [FEATURE_INVENTORY.md](FEATURE_INVENTORY.md) và [CONFLICT_MATRIX.md](CONFLICT_MATRIX.md): nguồn theo commit/đường dẫn/dòng, phân loại tính năng, và xung đột đã biết. Phân biệt dữ liệu từ Git, ZIP phát hành và bằng chứng lịch sử.
-- [LICENSES.md](LICENSES.md): giấy phép, nghĩa vụ phân phối và giới hạn sử dụng lại.
+- [ARCHITECTURE.md](docs/ARCHITECTURE.md) và [IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md): ranh giới thành phần, quy trình ghi/rollback và tiêu chí qua từng mốc.
+- [DEVICE_BASELINE.md](docs/DEVICE_BASELINE.md): baseline vệ sinh của thiết bị thử nghiệm chính (ưu tiên đọc trước Phase 2).
+- [COMPATIBILITY.md](docs/COMPATIBILITY.md): bằng chứng thiết bị, ROM, KernelSU, refresh và các câu hỏi còn mở.
+- [REPOSITORY_ANALYSIS.md](docs/REPOSITORY_ANALYSIS.md), [FEATURE_INVENTORY.md](docs/FEATURE_INVENTORY.md) và [CONFLICT_MATRIX.md](docs/CONFLICT_MATRIX.md): nguồn theo commit/đường dẫn/dòng, phân loại tính năng, và xung đột đã biết. Phân biệt dữ liệu từ Git, ZIP phát hành và bằng chứng lịch sử.
+- [LICENSES.md](docs/LICENSES.md): giấy phép, nghĩa vụ phân phối và giới hạn sử dụng lại.
