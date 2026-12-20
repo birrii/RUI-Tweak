@@ -4,9 +4,21 @@ This file defines mandatory rules for all work in this repository.
 
 ## Project Status
 
-- Phase 1 (research and design) is complete.
-- Do not implement Phase 2 application code, run upstream/root scripts, apply tweaks, or perform device-modifying actions unless the user gives explicit approval in the conversation.
+- Phase 1 (research and design) is complete. Final scope/architecture is documented but **not owner-approved for implementation** until the owner explicitly approves.
+- **Phase 2A bootstrap is owner-approved** (project/tooling/UI/config foundation only). This approval does **not** authorize tweak implementation, root actions, device modification, or Phase 2B+ milestones.
+- Do not implement Phase 2 application code beyond the approved Phase 2A bootstrap, run upstream/root scripts, apply tweaks, or perform device-modifying actions unless the user gives explicit approval in the conversation.
 - Receiving or reading handoff/research documents is not approval to implement.
+
+## Finalized Scope & Architecture (owner decisions — canonical)
+
+- Canonical scope/design docs: `docs/FINAL_FEATURE_SCOPE.md`, `docs/UNIFIED_FEATURE_CATALOG.md`, `docs/INTEGRATION_DECISIONS.md`, `docs/BLURNIE_TECHNICAL_DESIGN.md`, `docs/STELLAR_SELECTED_FEATURES.md`, `docs/TWEAK_RUNTIME_LIFECYCLE.md`, `docs/RESOURCE_OWNERSHIP.md`, `docs/COMPATIBILITY.md`, `docs/ARCHITECTURE.md`, `docs/IMPLEMENTATION_ROADMAP.md`, `docs/TESTING_STRATEGY.md`, `PHASE_2_HANDOFF.md`. Historical `docs/integration/*` and earlier Phase 1 docs are supporting evidence, not scope overrides.
+- **TrueColorOS:** preserve complete relevant feature set (RUI-VIS-001..RUI-VIS-010 user-facing functionality). Redesign required: replace destructive AOD zero-fill restore with original-state restore; centralize shared resource ownership; explicit confirmation for disruptive operations; compatibility handling for unsupported features.
+- **Blurnie:** preserve all relevant capabilities RUI-VIS-011..RUI-VIS-029 as in-scope candidates (including former RESEARCH REQUIRED/DEFER). Retain RUI-VIS-030 (OEM extension integrity) as mandatory infrastructure. Exclude RUI-VIS-031 only (unrelated locale/BT global side effects absent from installed v2.1). Do not import Blurnie implementation unchanged.
+- **Blurnie architecture:** Hybrid staged only — Layer 1 Runtime Visual Engine; Layer 2 Managed Boot Capability Profile (minimal, explicit); Layer 3 OEM Extension Manager (per-file delta from current firmware baseline). **Whole-directory OEM extension replacement is forbidden.** No blind upstream property/XML copy, no upstream scripts.
+- **Stellar:** include only the 10 owner-selected features (Display 1-5, Performance 6-9, Power 10) defined in `docs/STELLAR_SELECTED_FEATURES.md` (RUI-DSP-001..005, RUI-PRF-001..004, RUI-PWR-001). No full Stellar module, no opaque daemon, no optimization presets, no extra features without owner approval. No device spoofing, no thermal/security bypass, no game-restriction bypass, no essential-system interference.
+- **Dedup/ownership:** merge TC+Blurnie animation-tier ownership of `persist.sys.oplus.anim_level` into one controller; do not preserve Blurnie's conflicting duplicate values; do not assume `ro.oplus.animationlevel` == `persist.sys.oplus.anim_level`. Preserve Glass Blur and Live CC Blur as distinct user-facing features when behavior differs; consolidate shared-resource ownership/conflict resolution.
+- **Status model:** owner approval != implementation readiness. Every approved feature keeps explicit research/implementation/validation/compatibility status; blocked features remain in scope with reason.
+- No feature may be silently removed or added without explicit owner approval.
 
 ## Reference Repository Protection
 
@@ -49,3 +61,4 @@ This file defines mandatory rules for all work in this repository.
 - Prefer public Android APIs for device diagnostics whenever possible.
 - Never hardcode target device specifications into application logic.
 - Preserve SELinux Enforcing and all platform security protections.
+
