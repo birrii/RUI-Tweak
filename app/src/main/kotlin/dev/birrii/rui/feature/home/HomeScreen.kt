@@ -34,14 +34,6 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text(
-                text = "Control center for approved RUI-Tweak work",
-                style = MiuixTheme.textStyles.body1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-        }
-
-        item {
             InfoCard(
                 title = "Root access",
                 subtitle = "KernelSU authorization is not checked in this phase.",
