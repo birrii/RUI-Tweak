@@ -5,6 +5,7 @@ import dev.birrii.rui.domain.diagnostics.RootState
 import dev.birrii.rui.domain.diagnostics.RootStatus
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,10 +33,19 @@ class LibsuRootManager(
 
     override fun requestAuthorization() {
         if (_state.value.isChecking) return
-        requestJob?.cancel()
         requestJob = scope.launch {
             _state.value = RootState(status = RootStatus.CHECKING)
-            val result = withContext(ioDispatcher) { checkRoot() }
+            val result = try {
+                withContext(ioDispatcher) { checkRoot() }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                RootState(
+                    status = RootStatus.ERROR,
+                    detail = t.message?.take(120) ?: "Root check failed.",
+                    checkedAtMillis = System.currentTimeMillis(),
+                )
+            }
             _state.value = result
         }
     }
@@ -51,6 +61,8 @@ class LibsuRootManager(
 
         return try {
             evaluateShell(shell)
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (t: Throwable) {
             RootState(
                 status = RootStatus.ERROR,
@@ -133,6 +145,3 @@ class LibsuRootManager(
         val stderr: List<String>,
     )
 }
-
-
-
