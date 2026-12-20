@@ -73,10 +73,6 @@ fun RuiApp(
             when (destinations[page]) {
                 RuiDestination.HOME -> HomeScreen(
                     config = config,
-                    onOpenDestination = { dest ->
-                        val idx = destinations.indexOf(dest)
-                        if (idx >= 0) scope.launch { pagerState.animateScrollToPage(idx) }
-                    },
                     modifier = pageModifier,
                 )
 
@@ -98,3 +94,4 @@ private fun RuiDestination.subtitle(): String = when (this) {
     RuiDestination.DIAGNOSTICS -> "Read-only device snapshot"
     RuiDestination.SETTINGS -> "Preferences"
 }
+
