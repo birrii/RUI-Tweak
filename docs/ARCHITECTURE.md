@@ -1,36 +1,77 @@
-# RUI-Tweak — proposed architecture
+# RUI-Tweak - Architecture (Canonical)
 
-**Decision:** build one native Kotlin/Jetpack Compose/Material 3 app with a root-free diagnostics experience and one explicitly authorized KernelSU-backed write pipeline. Integrate behaviors, not upstream installers or optimization presets. Target one validated model/build at a time; nothing that writes ships enabled by default. This is a design, not an implementation.
+**Status:** canonical design. No implementation approved beyond the explicitly approved Phase 2A bootstrap.
 
-## Components
+## 1. Product shape
+One native Kotlin / Jetpack Compose app (single Gradle app module) using **Miuix** as the primary UI component system. Root-free diagnostics work without root. Any write requires explicit user action + authorized KernelSU `su` + compatibility gate + baseline snapshot + readback/verification.
 
-Start with a single Gradle app module and Kotlin packages with the following ownership boundaries. Engines are feature definitions and validators, not independent privileged services. Compose screens communicate with a ViewModel and never invoke the shell directly.
+## 2. Bootstrap identity / toolchain (Phase 2A)
+- App name: `RUI-Tweak` (`dev.birrii.rui`)
+- Version: `0.1.0-alpha01` (`versionCode 1`)
+- Gradle wrapper: `9.7.0` (exact)
+- JDK: `21` (build environment)
+- Kotlin: `2.4.21`
+- Android Gradle Plugin: `9.3.1`
+- SDK levels: `minSdk 36`, `targetSdk 36`, `compileSdk 37` (local SDK has only `android-37.0` installed; Miuix 0.9.4 AAR metadata requires compileSdk >= 37; target/min remain 36)
+- UI: Miuix (`top.yukonga.miuix.kmp:miuix-ui-android:0.9.4`)
+- Root library: `com.github.topjohnwu.libsu:core:6.0.0` (dependency only in bootstrap; no runtime `su` invocation)
+- Config: kotlinx.serialization JSON, app-private storage, atomic writes, schema-versioned
 
-| Component | Responsibility and boundary |
+## 3. Logical components
+
+| Component | Responsibility |
 |---|---|
-| Root Manager | Advertise `NotRequested`, `Unavailable`, `Denied`, or `Granted`; ask only from a user action. Use the installed, user-configured KernelSU-compatible `su`; verify effective UID rather than inferring permission from an installed manager. Keep timeout distinct from denial where distinguishable; revalidate before a write or rollback. Never grant, bypass, or silently escalate. |
-| Device Information Provider | Collect Android SDK, model/SKU, build fingerprint, kernel and SoC identity where exposed, user/display context, advertised and active display modes. Public API first; narrowly scoped read-only privileged checks only after grant. Report absent/denied/unknown separately. Re-evaluate on OTA, provider change, or user/display change. |
-| Unified Shell Executor | Sole privileged process boundary. Accept typed allowlisted operations and fixed serializers; no arbitrary commands, external scripts, downloaded payloads, or concatenated user/ROM strings. Validate scope, key, and value; bound time/output, drain stdout and stderr, map errors, and cancel or time out safely. Treat timeout after launch as an uncertain outcome, then re-observe; do not blindly retry. |
-| Tweak Registry | Compile-time definitions: feature ID, label/default, parameter schema, canonical read/write resources, compatibility predicates, lifetime, dependencies/conflicts, expected effect, verification, and rollback support. Ship no remotely executable configuration. |
-| Conflict Detection Manager | Resolve selected feature intents to one resource plan. Coalesce identical desired writes; block conflicting values and unverified safety/dependency combinations. Check known installed/enabled modules when discoverable, and independently observe drift; absence of evidence is not proof of exclusivity. Never disable another tool automatically. |
-| Visual Engine | Own OEM AOD, SystemUI blur, contour and animation definitions if independently verified. Separate app appearance settings from device changes. Defer multi-key/restart-dependent effects until rollback and activation can be demonstrated. |
-| Display Engine | Read advertised and active modes, resolutions and context; later optionally own one proven refresh policy. No forced panel timing, unsupported mode, device spoofing or battery-saver override. |
-| Performance Engine | MVP: diagnostics/measurement only. Add no sysfs writer, scheduler daemon, charging control, or canned profile. A future control needs its own supported node, measurable benefit, safety boundary and proven restore. |
-| Configuration and Persistence Manager | Store user intent and UI preferences separately from observed state. Use app-private Jetpack DataStore for simple preferences; keep transaction/ownership records in one durable local store (e.g. Room). Record schema and compatibility versions, build fingerprint and target scope; no boot-time reapply. Exclude device-bound journals from automatic cloud/device-transfer backup. |
-| Backup and Rollback Manager | Capture authoritative original state before first ownership, journal intent and per-write outcomes, verify restoration, retain failures for retry and model missing vs empty vs value vs unreadable. Own recovery and Restore All; do not treat Android uninstall as rollback. |
-| Logging and Diagnostics | Structured bounded on-device records with operation ID, feature, redacted result, latency and failure/recovery reason. No serial, credentials, unrestricted property dumps, or raw sensitive output. Export a reviewed, redacted report only on request. |
+| Device Information Provider | Read-only device/build/display/mode/SELinux/root availability facts. Public APIs first. |
+| Root Permission Manager | Detect/request/track KernelSU `su` state (`NotRequested/Unavailable/Denied/Granted/Timeout`). No escalation. |
+| Read-only Diagnostics Manager | Collect sanitized diagnostics and evidence; no writes. |
+| Unified Feature Registry | Canonical feature definitions (IDs, resources, deps/conflicts, gates, lifecycle, rollback). |
+| Resource Ownership Manager | One owner per resource; baseline/claim/refcount/journal. |
+| Dependency Resolver | Computes ordered apply/rollback plans. |
+| Conflict Detection Manager | Blocks conflicting values/owners/external drift/module overlays. |
+| Runtime Visual Engine | Layer 1 runtime settings/props/actions (TC-derived + proven runtime). |
+| Boot Capability Manager | Layer 2 minimal managed boot capability profile (validated props only). |
+| OEM Extension Manager | Layer 3 per-file OEM XML delta merge from stock baseline; no whole-dir replacement. |
+| Display Engine | Display mode/policy features (RUI-DSP-001..005) with supported mechanisms only. |
+| Performance Engine | RUI-PRF-001..004 only via proven safe node/mechanism; no daemon. |
+| Power Management Engine | RUI-PWR-001 constrained GMS background management with notification safeguards. |
+| Configuration Store | User intent, staged config, observed state, schema/build fingerprint. JSON portable prefs separate from device-bound baselines/journals. |
+| Backup and Rollback Manager | Baseline snapshots, journals, reverse rollback, recovery. |
+| Compatibility and OTA Validation Manager | Build/fingerprint gates, OTA invalidation, feature eligibility. |
 
-## Ownership and transaction contract
+## 4. Layered integration model
 
-1. **Inspect/preview.** Resolve the feature for the exact build, scope and active user. Resource identity includes namespace and scope (e.g. System/Secure per user vs Global/property device-wide). Stage a diff, compatibility result, reversibility and activation consequences. A readable/writable flag or successful read-back by itself does not establish a real feature effect. Unknown, denied, incompatible, or unrestorable resources block applying.
-2. **Authorize and prepare.** Require a deliberate Apply action and valid privilege. Under one writer lock, read exact originals and journal them durably before the first mutation. Compare with the preview; if an external writer changed state, stop and show the difference. The ownership baseline is shared by all claimants and is never overwritten by enabling a second claimant. Mark each mutation planned before dispatch so crash recovery can account for an in-flight write.
-3. **Apply and verify.** Write serially from a dependency-sorted plan; validate storage read-back per resource and distinguish that from effective activation. If a later operation fails, compensate in reverse order only where current state still matches this transaction's expected change. Journal uncertain states; there is no cross-resource OS atomicity and no guarantee that an external writer cannot race the checks. Surface activation/restart separately; no silent SystemUI kill or reboot.
-4. **Release/restore.** Turning a feature off releases its claims. Identical requests leave the resource unchanged until the last owner leaves. Then restore the original value (or remove a previously absent setting where supported) and verify. If an external actor changed the value, show drift and require a deliberate recovery decision rather than overwriting it. Keep incomplete rollback actionable; never drop its baseline on error. If exact restoration cannot be proven (e.g. property absence is indistinguishable from empty), the feature is not eligible for the first write release.
-5. **Reconcile.** On process restart, root loss, OTA or user switch, inspect interrupted transactions without reapplying. Compare observed state with journaled baseline and intended value; unexpected or ambiguous values enter `Needs review`. Do not write from a journal created on another build or user without an explicit, validated recovery path. UI shows intended, observed and effective states independently, plus `Pending activation`, `Drifted` and `Needs recovery`. Offer verified Restore All before uninstall; app deletion/clear-data or root revocation can strand persistent state, so warn before the first write.
+### Layer 0 - Diagnostics/Audit (read-only)
+Properties/settings/files/mountinfo/module state/build fingerprint. No mutations.
 
-## Release boundaries
+### Layer 1 - Runtime Visual Engine
+Resources: Android Settings, runtime/debug props, manual SystemUI restart action.
+Features: RUI-VIS-001..010 and any future runtime-proven feature.
+Rules: baseline before first write; readback; effect verification; explicit confirm; no auto reboot.
 
-- First release target: dashboard, root access status, device compatibility and read-only diagnostics; diagnostics remain useful without root. Then at most one measured, reversible runtime setting, after negative-path tests. Use a fake shell/store for planning and fault injection.
-- Avoid importing Wireless ADB, Shizuku, accessibility auto-pairing, APK self-updater, boot receiver, installer ZIP, root daemon or mount backend. No bulk apply. No raw partition writes, property injection at boot or mounting extension directories. Revisit activation mechanisms only against measured need.
-- Refresh: observe mode first (panel rate is not app FPS); prefer the OEM system UI when it exposes an appropriate option. Future opt-in policy must be capability-gated, adaptive by default and respect user/ROM constraints; never infer 120 Hz from the request or write `min_refresh_rate`/`peak_refresh_rate` as assumed universal controls. See [Compatibility](COMPATIBILITY.md).
-- Reuse source only with provenance clearance; see [Licenses](LICENSES.md). See [Roadmap](IMPLEMENTATION_ROADMAP.md) for phase gates.
+### Layer 2 - Managed Boot Capability Profile
+Resources: explicit boot properties (minimal set).
+Features: RUI-VIS-011..018 candidates (validated individually).
+Rules: no upstream `system.prop` copy; no duplicate `persist.sys.oplus.anim_level`; no service.sh; reboot required; OTA invalidates.
+
+### Layer 3 - OEM Extension Manager
+Resources: selected OEM XML files (per-file deltas from stock baseline).
+Features: RUI-VIS-022..029 candidates; RUI-VIS-019..021 are no-op/verify.
+Rules: no whole-dir replacement; preserve unrelated OEM files; validate XML/schema/duplicates; detect drift/active Blurnie mount; rollback to stock baseline. Shared OEM config resources require dependency-aware rollback.
+
+## 5. Execution boundaries
+- UI -> ViewModel -> UseCase -> Engine -> ResourceOwnership/Conflict/Dependency -> Typed Executor.
+- Only Unified Shell/Executor touches privileged commands. No shell from UI.
+- All mutations allowlisted/typed; no raw command strings from UI; no upstream scripts.
+
+## 6. State model
+`UNAVAILABLE/AVAILABLE/REQUESTED/STAGED/APPLYING/VERIFYING/ACTIVE_VERIFIED/PENDING_ACTIVATION/DRIFTED/NEEDS_RECOVERY/BLOCKED`.
+UI shows requested/staged/observed/effective-verified separately.
+
+## 7. Security and safety
+- Preserve SELinux Enforcing and platform security/thermal protections.
+- No spoofing, no game restriction bypass, no thermal/security bypass.
+- No background privileged daemon/service unless a verified feature requires it.
+- Raw diagnostics local-only (`diagnostics/`); `references/` local-only.
+
+## 8. Canonical references
+Scope/catalog/decisions/lifecycle/ownership/testing/roadmap in `docs/` files listed by AGENTS.md.

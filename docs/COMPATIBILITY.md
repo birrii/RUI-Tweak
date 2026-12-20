@@ -1,45 +1,59 @@
-# RUI-Tweak compatibility research
+# RUI-Tweak - compatibility matrix
 
-**Checked 2026-12-20.** This is a source review plus a sanitized primary-target device baseline. It is **not** a compatibility certification. No app, module, or tweak was run, and no write-path behavior was validated on device.
+**Status:** live evidence updated (Config A/B, 2026-12-20). Values are observed, not factory defaults. No device was modified by agent.
 
-**Primary testing target (verified baseline, not only supported device):** realme 14x 5G / RMX3943 / RE6092 / RMX3943EEA, Android 16 (API 36), Oplus ROM V16.0.0, firmware `RMX3943_16.0.5.1310(EX01)`, security patch `2026-11-01`. See [DEVICE_BASELINE.md](DEVICE_BASELINE.md) for sanitized evidence labels and raw-data handling (`diagnostics/` is local-only).
+## Targets
 
-## Identify the phone and the installed firmware
+| Target | Status | Evidence |
+|---|---|---|
+| RMX3943 / RMX3943EEA / RE6092 (`RMX3943_16.0.5.1310(EX01)`, Oplus V16.0.0, API 36) | Primary target, partially verified | Live ADB diagnostics (Config A/B), AOD/prop/mount checks |
+| Any other Realme/Oplus device | Not claimed | No evidence |
 
-| Question | Verified evidence | What remains unknown |
-| --- | --- | --- |
-| Dimensity 6360 or 6300? | realme lists **Dimensity 6300**, not the supplied 6360, for the 14x 5G on its [India specs](https://www.realme.com/in/realme-14x-5g/specs), [Poland specs](https://www.realme.com/pl/realme-14x-5g/specs), and [global product page](https://www.realme.com/global/realme-14x-5g). On the primary target, ADB/device observation reports OEM CPU identifiers `MT6835` / `MT6835T` and topology 2x Cortex-A76 + 6x Cortex-A55. | The commercial SoC marketing name must **not** be assumed from `MT6835`/`MT6835T` alone. Confirm exact SKU/board/firmware identity per device; do not match on marketing name or generic board string alone. |
-| 120 Hz? | Both regional spec sheets say **up to 120 Hz** (1604 x 720); the 180 Hz figure is touch sampling, not refresh rate. [realme India's product footnote 5](https://www.realme.com/in/realme-14x-5g) says Auto select is the default and the stock High option has a 120 Hz maximum. On the primary target, ADB/device observation reports physical `720x1604@320dpi`, supported physical refresh rates `50, 60, 90, 120.00001 Hz`, `ARR=false`, `VRR=false`, default display config peak `90 Hz`, and observed settings `peak_refresh_rate=120.00001`, `min_refresh_rate=null`, `user_refresh_rate=null`. | The active mode in a given app/power/thermal state. Neither 120 Hz support nor a `120.00001` setting proves active 120 Hz or 120 FPS. `null` means absent, not zero. The observed settings are not proven factory defaults. |
-| Which variant? | The [realme security page](https://www.realme.com/global/security) lists both **realme 14x 5G (RMX3940)** and **realme 14X (RMX3943)**. The primary target is verified as **RMX3943 / RE6092 / RMX3943EEA** (firmware `RMX3943_16.0.5.1310(EX01)`, Oplus ROM `V16.0.0`, security patch `2026-11-01`). | Other SKUs/regions/carriers/builds remain unverified. Do not map Poland/India units to a model code from spec sheets alone or assume matching codes make firmware interchangeable. |
+## RMX3943 verified facts
 
-**realme UI 7.0 is Android 16, not "ColorOS 17."** realme's [India UI 6 stable release](https://c.realme.com/in/post-details/1939606399164182528) documents a staged Android 15 upgrade. Its [UI 7.0 open-beta roadmap](https://c.realme.com/in/post-details/1980235955386298368) distinguishes beta from staged stable release, and the [India closed-beta announcement for the 14x](https://c.realme.com/in/post-details/2000431139461799936) names `RMX3940_15.0.0.920` as that program's required base. The [Android Enterprise Recommended entry](https://www.realme.com/global/security) lists Android 16 as a future version for the covered 14x 5G; that commitment is scoped to AER. The primary target is already observed on **Android 16 / API 36** with an **Android 13-derived kernel branch** (`5.15.197-android13-8-o-g8297879b45c5`, SMP PREEMPT, SELinux Enforcing). This confirms one installed build only; it does not prove a stable UI 7 OTA for every SKU/region/carrier or feature/root compatibility. Confirm installed Android/UI/build per device and recheck after OTA.
+- Android 16 (API 36), SELinux Enforcing.
+- `su -c id` works in authorized KernelSU session (`u:r:ksu:s0`) for read-only checks.
+- ADB shell read access works for relevant getprop/settings/mountinfo/extension files.
+- Display modes observed: 50/60/90/120.00001 Hz; default peak config 90; `user_refresh_rate` null, `peak_refresh_rate` null (observed).
+- TrueColorOS installed (`com.true.coloros` 1.2.1) in tested state.
+- Blurnie v2.1 module observed active in Config A; disabled in Config B.
 
-## Refresh rate and power policy
+## Config A/B compatibility evidence (visual stack)
 
-- **Prefer the stock High/Auto behavior exposed by the ROM first.** On the primary target, observed modes include `120.00001 Hz` but default display config peak is `90 Hz` and settings show `peak_refresh_rate=120.00001` with `min_refresh_rate=null` / `user_refresh_rate=null`. This is a policy snapshot, not proof that 120 Hz is active in every app. Inspect active and supported modes on the built-in display separately ([Android `Display.getMode()`](https://developer.android.com/reference/android/view/Display#getMode()), [`getSupportedModes()`](https://developer.android.com/reference/android/view/Display#getSupportedModes())). Treat API observations as app-context evidence; corroborate with read-only display diagnostics for physical mode where the ROM exposes them.
-- **Do not write refresh settings by assumption.** AOSP [multiple refresh rate policy](https://source.android.com/docs/core/graphics/multiple-refresh-rate?hl=en) describes how DisplayManager constrains modes for SurfaceFlinger: `peak_refresh_rate` and `min_refresh_rate` are policy inputs, not commands that create a mode or guarantee selection. `null` means absent; do not convert absent to `0` and do not force values. A setting that reads back correctly can still have no visible effect, and a game can render fewer frames than the panel scans out.
-- **Keep battery saver, OEM display/game policy and thermal protections in control.** AOSP documents a 60 Hz-or-lower restriction in low power mode; exact realme behavior remains untested. [Android's game guidance](https://developer.android.com/games/optimize/display-refresh-rate-change) documents a 60 Hz game default on Android 15 and possible overrides due to battery/temperature. Higher rates can increase power and heat. Treat 120 Hz as an opt-in target only where a mode is actually exposed; if mode, power state, or feature support is unknown, leave stock policy in charge.
-- The checked-out Stellar-Tweaks [README:63-78](https://github.com/kanaodnd/Stellar-Tweaks/blob/9a3aaf52af92e3e4378cd0b9f94ceafe8db90f23/README.md#L63-L78) advertises BBK/Oplus support, forced refresh, Battery Saver handling and mode detection; the local checkout does not contain the current daemon source. The separately audited 23.0 ZIP does not provide Rust source for the backend. Neither documentation nor release packaging establishes a realme 14x control path or justifies copying a vendor override, bypassing safeguards, or spoofing game capabilities.
+| Area | Config A (Blurnie active) | Config B (Blurnie disabled) | Compatibility note |
+|---|---|---|---|
+| Extension dirs | bind-mounted from Blurnie module | stock OEM 41/18 files visible | whole-dir mount masks OEM; redesign required |
+| `persist.sys.oplus.anim_level` | 1 | 1 | runtime key exists; ownership ambiguous |
+| `ro.surface_flinger.supports_background_blur` | 1 | empty | Blurnie-correlated |
+| `ro.surface_flinger.media_panel_bg_blur` | 1 | empty | Blurnie-correlated |
+| `ro.oplus.gaussianlevel` | 3 | 1 | Blurnie-correlated; semantics unknown |
+| `ro.oplus.animationlevel` | 3 | empty | Blurnie-correlated; not equal to anim_level |
+| `ro.launcher.blur.appLaunch` | 0 | empty | Blurnie-correlated; semantics unknown |
+| `ro.oplus.display.disable.volume_blur` | 0 | 1 | Blurnie-correlated; conflicts with OEM XML name |
+| `disable_window_blurs` | 1 | empty | Blurnie-correlated; meaning suspicious |
+| `vendor.display.enable_rounded_corner` | empty | empty | declared by Blurnie but not observed |
+| AOD secure keys | mixed (0,1,2,0,0,0) | changed (2,1,0,0,0,0) | not agent-caused; not attributed |
+| System blur/stroke settings | 1,1,1 | 1,1,1 | unchanged |
+| Blurnie global side effects | null,null | null,null | installed v2.1 had no service.sh |
 
-## KernelSU: support, installation and module lifecycle are separate checks
+## Feature compatibility status
 
-- **Device/root support is still not app-verified.** Upstream's [FAQ](https://kernelsu.org/guide/faq.html) describes official support for GKI kernels 5.10+ and requires an unlocked bootloader. The [installation guide](https://kernelsu.org/guide/installation.html#check-if-your-device-is-supported) interprets the official Manager's `Not installed` as supported but not installed, and `Unsupported` as not officially supported for the current kernel. The primary target reports a KernelSU-based environment (user-reported) and kernel `5.15.197-android13-8-o-g8297879b45c5`, but **KernelSU manager/runtime, authorization, effective UID, bootloader state, and KMI/installation mode are not verified here**. No workable realme unlock route is verified here. [Android's unlocking documentation](https://source.android.com/docs/core/architecture/bootloader/locking_unlocking?hl=en) warns of a factory reset.
-- **Android 16 on an Android 13-derived kernel requires extra caution.** Kernel family/version is only one input; userspace/kernel contract, vendor hooks, boot image layout, and module behavior still need device/build-specific verification. Do not treat "Android 16" or "android13-8 kernel branch" as proof of KernelSU/LKM compatibility.
-- **Image compatibility is build-specific.** [Current upstream guidance](https://kernelsu.org/guide/installation.html#introduction) uses LKM; v3.0+ no longer officially supports or distributes ready-to-flash GKI images. A GKI-based device can still run LKM; kernel family and installation mode are different. The correct stock `boot`/`init_boot` image depends on the actual ramdisk/partition layout, not the current Android version. Confirm matching official firmware, KMI, rollback/security patch requirements and a recovery path before considering an install. Do not flash borrowed variant images. An OTA or KernelSU update is a recheck, not a carry-over assumption.
-- **A KernelSU module is not a ROM or a root installer.** The [module guide](https://kernelsu.org/guide/module.html#module-installer) documents manager-installed ZIPs (not custom recovery). Typically installs/updates are staged for the next reboot; documented opt-in [hot installation](https://kernelsu.org/guide/module.html#hot-install) is version-dependent and does not rerun boot stages. `post-fs-data.sh` is early and blocking; `service.sh` runs at late start; `boot-completed.sh` runs after boot completes; `post-mount.sh` is for work after the overlay mounts. Don't use early hooks for display settings when the Android service may not yet be available. A [metamodule](https://kernelsu.org/guide/metamodule.html) is for the standard `system/` overlay on current upstream; scripts, `system.prop`, and policy rules alone do not require one. A custom bind mount is a different mechanism, not protected or made portable by a metamodule.
-- **Disable/remove is not rollback of persistent writes.** KernelSU documents `disable`, `remove` and `uninstall.sh`; independently preserve exact prior state (including unset keys), make restoration idempotent, and do not overwrite later user changes. Prefer no early mount, persistent daemon or automatic boot-time feature writes for an initial design. A future test needs a verified [rescue path](https://kernelsu.org/guide/rescue-from-bootloop.html), restore checks and stock images, not just a successful launch.
+| Feature group | Status | Gate |
+|---|---|---|
+| RUI-VIS-001 diagnostics | Compatible for read-only | keep read-only |
+| RUI-VIS-002..004 AOD controls | Unknown effect/safety | baseline+readback+visual+rollback test |
+| RUI-VIS-005 anim tier | Key writable/readable; effect unproven | one-change test + reboot check |
+| RUI-VIS-006..009 blur toggles | Resource paths exist; effect unproven | per-feature test + restart/rollback |
+| RUI-VIS-010 SystemUI restart | Technically possible (TC path) | explicit confirmation only |
+| RUI-VIS-011..018 boot props | A/B correlated; causal/effect unknown | isolate per-key tests |
+| RUI-VIS-019..021 OEM-existing flags | Present in stock B | no-op/verify only |
+| RUI-VIS-022..029 OEM delta flags | Missing in stock B / mixed risk | per-file delta + consumer proof |
+| RUI-DSP-001..005 display | Mode list known (50/60/90/120.00001); write path unknown | API/mode policy proof |
+| RUI-PRF-001..004 perf | No node/mechanism proof | node discovery + safety tests |
+| RUI-PWR-001 GMS bg mgmt | No safe mechanism proof | notification/sync validation |
 
-## ROM/feature gates in the reference sources
-
-| Reference | What the checked-out code establishes | Target decision |
-| --- | --- | --- |
-| TrueColorOS (APK) | [app/build.gradle.kts:26–31](https://github.com/thedeadunknown/TrueColorOS/blob/16dc1f3acfc8b204faea5d1038b0762318799f07/app/build.gradle.kts#L26-L31) sets min SDK 29, an APK install threshold only. [DeviceInfo.kt:61–83](https://github.com/thedeadunknown/TrueColorOS/blob/16dc1f3acfc8b204faea5d1038b0762318799f07/app/src/main/java/com/truecoloros/app/data/DeviceInfo.kt#L61-L83) reads OxygenOS/ColorOS/Oplus properties, parses the first usable major in its priority list, and only falls back to Android release if an Oplus-family property exists. [AppState.kt:30–46](https://github.com/thedeadunknown/TrueColorOS/blob/16dc1f3acfc8b204faea5d1038b0762318799f07/app/src/main/java/com/truecoloros/app/model/AppState.kt#L30-L46) separates access status from a `device.osMajor >= 17` heuristic for **Control center glass blur and animations** (unknown means locked); [AodViewModel.kt:1250–1266](https://github.com/thedeadunknown/TrueColorOS/blob/16dc1f3acfc8b204faea5d1038b0762318799f07/app/src/main/java/com/truecoloros/app/AodViewModel.kt#L1250-L1266) rejects attempts to enable that toggle when blocked. [BlursScreen.kt:106–134](https://github.com/thedeadunknown/TrueColorOS/blob/16dc1f3acfc8b204faea5d1038b0762318799f07/app/src/main/java/com/truecoloros/app/ui/screens/BlursScreen.kt#L106-L134) shows that the separate live-blur toggle does not share this UI gate. | UI 7 / Android 16 is not evidence of a parsed Oplus major ≥17, and passing the heuristic is not proof of a framework consumer. Test each feature independently for recognized key, permitted access, visible effect and rollback; do not promise blur, animation tiers, or AOD from successful APK installation or key readback. |
-| Blurnie (module) | [README.md:21–32](https://github.com/Kartrexofficial/Blurnie/blob/9fc35d20fad44e6dda463822926fd8f62927f575/README.md#L21-L32) claims Android 11+ ColorOS and KernelSU, and warns of possible lag. [customize.sh:11–19](https://github.com/Kartrexofficial/Blurnie/blob/9fc35d20fad44e6dda463822926fd8f62927f575/customize.sh#L11-L19) leaves API bounds commented. [customize.sh:68–70](https://github.com/Kartrexofficial/Blurnie/blob/9fc35d20fad44e6dda463822926fd8f62927f575/customize.sh#L68-L70) requests `common/functions.sh` (plural), while [common/function.sh:161–167](https://github.com/Kartrexofficial/Blurnie/blob/9fc35d20fad44e6dda463822926fd8f62927f575/common/function.sh#L161-L167) is singular and contains the numeric minimum KernelSU guard. [post-fs-data.sh:4–8](https://github.com/Kartrexofficial/Blurnie/blob/9fc35d20fad44e6dda463822926fd8f62927f575/post-fs-data.sh#L4-L8) tries to bind whole extension directories at `/my_product` and `/my_stock` with no preceding ROM/path probe. [service.sh:1–2](https://github.com/Kartrexofficial/Blurnie/blob/9fc35d20fad44e6dda463822926fd8f62927f575/service.sh#L1-L2) also writes unrelated global settings, with no matching settings restorations in [uninstall.sh:1–17](https://github.com/Kartrexofficial/Blurnie/blob/9fc35d20fad44e6dda463822926fd8f62927f575/uninstall.sh#L1-L17). | Not a safe drop-in. The filename mismatch is a static installer finding for this checkout, not a verdict on all release archives. Neither a version guard nor a successful mount would establish that the directories, SELinux behavior, and vendor feature consumers match this model/build. Do not adopt wholesale mounts or unrelated writes. |
-
-## Refresh this research
-
-The separately inspected Blurnie v2.1 ZIP supplies the helper under the name its installer expects; do not apply the Git filename finding to that release. This resolves only that packaging discrepancy. See [Repository analysis](REPOSITORY_ANALYSIS.md) for the artifact identity and scope.
-
-1. On each new target or after an OTA, note date, exact RMX code, sales region/carrier, full build/fingerprint, installed OS/UI and security patch. Check the official regional product/OTA sources; label roadmap, beta, stable release and observed installation separately. Do not collect serial numbers or IMEIs.
-2. If authorized later, record a read-only baseline: built-in display's supported/active modes in stock Auto and High (use existing settings for the initial capture), app/context, Battery Saver and thermal status, kernel/KMI, bootloader and Manager state, relevant ROM properties and available feature consumers. Record gaps as **unknown**, not as feature support or exclusion.
-3. After any reference update, identify its exact commit or release artifact, recheck the cited source paths/lines and release contents, and re-read upstream KernelSU lifecycle guidance against the intended Manager/runtime. Keep design decisions scoped to the verified model, build and runtime. The first candidate is stock display behavior and read-only diagnostics; keep any undocumented ROM-specific changes off until tested with rollback on that exact combination.
+## Blockers
+- No proof which A/B delta caused observed visual loss.
+- No per-feature runtime/boot effect tests yet.
+- No safe Layer 3 apply mechanism selected/proven.
+- No Stellar node/mechanism proof on RMX3943.

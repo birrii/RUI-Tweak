@@ -1,17 +1,51 @@
-# RUI-Tweak — implementation roadmap
+# RUI-Tweak - Implementation Roadmap (Canonical)
 
-**Approval gate:** Phase 1 ends at documentation. Do not start any stage below until the user explicitly approves implementation. No app builds, phone changes, or root tests are part of Phase 1.
+**Approval gate:** no Phase 2 implementation until explicit owner approval.
 
-| Stage | Scope | Exit gate |
-|---|---|---|
-| 1. App skeleton and UI | Kotlin/Compose Material 3, dashboard, Device, Tweaks, and Diagnostics/Recovery views; fake states and no privileged effects. Show unsupported/unknown separately; disclose consequences next to toggles. | Launch on emulator; accessibility, dark/light, configuration-change and root-free navigation checks. |
-| 2. Root detection and permission | Explicit connection to existing KernelSU setup, status/denial/revocation, bounded read-only identity check. No manager installation or rooting workflow. | Non-root, refused, timeout, granted and revoked paths are distinct; app remains usable without grant. |
-| 3. Read-only device diagnostics | Fingerprint/SKU/SoC, kernel, user, display modes and current mode; capability evidence and known-module status where readable. Prefer public Android APIs; use narrow read-only privileged checks only after explicit grant. Keep secrets out of logs. | Use [DEVICE_BASELINE.md](DEVICE_BASELINE.md) as the primary-target sanitized baseline (not the only supported device); revalidate on OTA/build change. Validate the SoC/panel mismatch before any write work; prove scans do not mutate state; keep raw dumps local-only in `diagnostics/`. |
-| 4. Unified tweak infrastructure | Registry, typed operation executor, preview, canonical resource ownership and durable journal. Use fakes first. Basic conflict and rollback checks are required before *any* write trial. | Deterministic plans, failed-capture block, expiring preview/drift check, process-death recovery and rollback of confirmed writes with mocked partial/uncertain failures. |
-| 5. Individual feature integration | Migrate read-only upstream concepts first. Select at most one vendor-consumed runtime key with exact baseline capture/restore and observable effect. If no key qualifies on the target build, remain read-only. No profiles or boot code; do not bring in Stellar binaries or the Blurnie overlay. | On a recoverable, authorized test device: effect demonstrated separately from read-back; baseline restored including absence where applicable; no extra keys touched. |
-| 6. Conflict validation and rollback | Expand shared-resource and dependency checks; test an external writer, user switching, lost root, OTA, process death, and restore-all workflow. Test on fakes before additional hardware experiments. | Opposing requests blocked; identical requests merged; last owner restores first baseline; no failed rollback loses its recovery record. Verify user-facing recovery before any distribution. |
-| 7. Testing and optimization | Real-device matrix by fingerprint/manager, measured power and rendering checks, long-run UI stability, revoke/reboot/relaunch/restore. Optional refresh research follows—not a shipping requirement. | Document qualified builds and exclusions; compare stock vs opt-in with controlled workload/brightness/temperature, frame pacing, actual mode, and power; no claim of performance or battery gain without measurements. |
+## Phase 2 — Application Foundation
+- Android app skeleton (Kotlin/Compose/Miuix), navigation, theme.
+- Explicit root permission handling (KernelSU `su` only; state model).
+- Read-only device diagnostics (build/display/modes/SELinux/root/module/mount/props/settings/resources).
+- Local JSON config/state store (schema-versioned; portable prefs separate from device-bound baselines/journals; no cloud backup for device-bound journals).
+- Exit: root-free usable diagnostics; no write path enabled.
 
-**First implementation milestone:** stop after a root-free dashboard and opt-in, read-only device verification (stages 1–3). Review evidence before enabling the write pipeline. Ship no tweak until its target tests and rollback pass.
+### Phase 2A — Bootstrap (owner-approved)
+- Gradle/JDK/Kotlin/AGP/Miuix/libsu toolchain + wrapper.
+- Miuix app shell and theme.
+- JSON config foundation + tests.
+- No root invocation, no tweak actions.
 
-**Qualification matrix:** emulator/fake executor for UX and transaction failures; a recoverable test phone on the actual target fingerprint for vendor behavior. Include root denied/revoked, write success with no visible effect, absent vs empty vs `null` Settings values, partial write, uncertain timeout, user switch and OTA. Treat the RMX3943 baseline as primary but not exclusive; never hardcode it. For any future refresh option, compare stock Auto and High under idle, scrolling, video and a repeatable game workload. Report active mode, app frame pacing, power and thermal behavior separately, with brightness and battery-saver state controlled. Do not force `min_refresh_rate`/`peak_refresh_rate` assumptions; if High already meets the need, don't add a privileged refresh control. Preserve SELinux Enforcing and platform protections during tests.
+## Phase 3 — Unified Tweak Infrastructure
+- Unified Feature Registry (from `docs/UNIFIED_FEATURE_CATALOG.md`).
+- Resource Ownership Manager + journal/baseline.
+- Dependency Resolver + Conflict Detection Manager.
+- Typed allowlisted executor (no shell from UI).
+- Preview/readback/rollback/recovery lifecycle.
+- Exit: fake-executor tests pass; no real write feature enabled by default.
+
+## Phase 4 — Visual Engine
+### 4A Runtime (TC-derived)
+- RUI-VIS-001..010 with redesign constraints.
+- AOD baseline restore (no zero-fill), gaussblur claim/refcount, transaction for Live CC.
+
+### 4B Blurnie boot capability profile (validated only)
+- RUI-VIS-011..018 candidates one-by-one behind gates.
+- Minimal managed profile; reboot+verify+rollback.
+
+### 4C OEM extension manager (validated only)
+- RUI-VIS-022..029 per-file delta merge from stock baseline.
+- RUI-VIS-019..021 no-op verify only.
+- RUI-VIS-030 audit mandatory.
+
+## Phase 5 — Stellar-derived Selected Features (10 only)
+- Display: RUI-DSP-001..005.
+- Performance: RUI-PRF-001..004.
+- Power: RUI-PWR-001.
+- Each requires mechanism proof, baseline/rollback, and safety validation before enablement.
+
+## Phase 6 — Integration Testing
+- Feature-level, combined, reboot, OTA drift, rollback, external conflict (Blurnie active), power/thermal/stability/notification tests.
+- See `docs/TESTING_STRATEGY.md`.
+
+## First implementation milestone (after approval)
+Phase 2 + Phase 3 skeleton + RUI-VIS-001 read-only diagnostics only. No writes.
