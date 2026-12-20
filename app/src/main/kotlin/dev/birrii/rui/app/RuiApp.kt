@@ -14,48 +14,73 @@ import dev.birrii.rui.domain.model.ThemeMode
 import dev.birrii.rui.feature.diagnostics.DiagnosticsScreen
 import dev.birrii.rui.feature.home.HomeScreen
 import dev.birrii.rui.feature.settings.SettingsScreen
-import dev.birrii.rui.feature.tweaks.TweaksScreen
-import dev.birrii.rui.ui.navigation.RuiDestination
+import dev.birrii.rui.feature.tweaks.TweaksRouteScreen
+import dev.birrii.rui.ui.navigation.RuiTab
+import dev.birrii.rui.ui.navigation.TweaksRoute
+import dev.birrii.rui.ui.navigation.rememberTweaksNavState
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Back
 
 @Composable
 fun RuiApp(
     config: RuiConfig,
     onThemeModeChange: (ThemeMode) -> Unit,
 ) {
-    val destinations = RuiDestination.entries
-    val pagerState = rememberPagerState(pageCount = { destinations.size })
+    val tabs = RuiTab.entries
+    val pagerState = rememberPagerState(pageCount = { tabs.size })
     val scope = rememberCoroutineScope()
+    val tweaksNavState = rememberTweaksNavState()
     val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
 
-    val current = destinations[pagerState.currentPage]
+    val currentTab = tabs[pagerState.currentPage]
+    val tweaksCategory = (tweaksNavState.current as? TweaksRoute.Category)?.category
+    val inTweakCategory = currentTab == RuiTab.TWEAKS && tweaksCategory != null
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = "RUI-Tweak",
-                largeTitle = "RUI-Tweak",
-                subtitle = current.subtitle(),
+                title = when {
+                    inTweakCategory -> tweaksCategory!!.label
+                    else -> "RUI-Tweak"
+                },
+                largeTitle = when {
+                    inTweakCategory -> tweaksCategory!!.label
+                    else -> "RUI-Tweak"
+                },
+                subtitle = when {
+                    inTweakCategory -> "Approved feature catalog"
+                    else -> currentTab.subtitle()
+                },
+                navigationIcon = {
+                    if (inTweakCategory) {
+                        IconButton(onClick = { tweaksNavState.back() }) {
+                            Icon(imageVector = MiuixIcons.Back, contentDescription = "Back")
+                        }
+                    }
+                },
                 scrollBehavior = scrollBehavior,
             )
         },
         bottomBar = {
-            NavigationBar {
-                destinations.forEachIndexed { index, destination ->
-                    NavigationBarItem(
-                        selected = pagerState.currentPage == index,
-                        onClick = {
-                            scope.launch { pagerState.animateScrollToPage(index) }
-                        },
-                        icon = destination.icon,
-                        label = destination.label,
-                    )
+            if (!inTweakCategory) {
+                NavigationBar {
+                    tabs.forEachIndexed { index, tab ->
+                        NavigationBarItem(
+                            selected = pagerState.currentPage == index,
+                            onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
+                            icon = tab.icon,
+                            label = tab.label,
+                        )
+                    }
                 }
             }
         },
@@ -67,18 +92,22 @@ fun RuiApp(
                 .padding(top = padding.calculateTopPadding()),
             contentPadding = PaddingValues(bottom = padding.calculateBottomPadding()),
             beyondViewportPageCount = 1,
-            userScrollEnabled = true,
+            userScrollEnabled = !inTweakCategory,
         ) { page ->
             val pageModifier = Modifier.fillMaxSize()
-            when (destinations[page]) {
-                RuiDestination.HOME -> HomeScreen(
+            when (tabs[page]) {
+                RuiTab.HOME -> HomeScreen(
                     config = config,
                     modifier = pageModifier,
                 )
 
-                RuiDestination.TWEAKS -> TweaksScreen(modifier = pageModifier)
-                RuiDestination.DIAGNOSTICS -> DiagnosticsScreen(modifier = pageModifier)
-                RuiDestination.SETTINGS -> SettingsScreen(
+                RuiTab.TWEAKS -> TweaksRouteScreen(
+                    navState = tweaksNavState,
+                    modifier = pageModifier,
+                )
+
+                RuiTab.DIAGNOSTICS -> DiagnosticsScreen(modifier = pageModifier)
+                RuiTab.SETTINGS -> SettingsScreen(
                     config = config,
                     onThemeModeChange = onThemeModeChange,
                     modifier = pageModifier,
@@ -88,10 +117,11 @@ fun RuiApp(
     }
 }
 
-private fun RuiDestination.subtitle(): String = when (this) {
-    RuiDestination.HOME -> "Overview"
-    RuiDestination.TWEAKS -> "Approved feature catalog"
-    RuiDestination.DIAGNOSTICS -> "Read-only device snapshot"
-    RuiDestination.SETTINGS -> "Preferences"
+private fun RuiTab.subtitle(): String = when (this) {
+    RuiTab.HOME -> "Overview"
+    RuiTab.TWEAKS -> "Approved feature catalog"
+    RuiTab.DIAGNOSTICS -> "Read-only device snapshot"
+    RuiTab.SETTINGS -> "Preferences"
 }
+
 
