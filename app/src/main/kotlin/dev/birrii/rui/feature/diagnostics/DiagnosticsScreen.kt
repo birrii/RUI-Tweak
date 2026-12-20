@@ -1,24 +1,38 @@
 package dev.birrii.rui.feature.diagnostics
 
-import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import dev.birrii.rui.domain.diagnostics.DiagnosticsSnapshot
+import dev.birrii.rui.domain.diagnostics.RootStatus
+import dev.birrii.rui.domain.diagnostics.orUnavailable
 import dev.birrii.rui.ui.components.InfoCard
 import dev.birrii.rui.ui.components.InfoRow
 import dev.birrii.rui.ui.components.SectionLabel
 import dev.birrii.rui.ui.components.StatusPill
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-fun DiagnosticsScreen(modifier: Modifier = Modifier) {
+fun DiagnosticsScreen(
+    diagnostics: DiagnosticsSnapshot,
+    onRefresh: () -> Unit,
+    onRequestRootAuthorization: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val device = diagnostics.deviceInfo
+    val root = diagnostics.rootState
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
@@ -27,41 +41,75 @@ fun DiagnosticsScreen(modifier: Modifier = Modifier) {
         item {
             InfoCard(
                 title = "Diagnostics",
-                subtitle = "Read-only foundation. Root-aware and deep checks arrive in Phase 2C.",
+                subtitle = "Read-only snapshot. No system changes are performed.",
             ) {
-                StatusPill(text = "Limited non-privileged snapshot", color = MiuixTheme.colorScheme.primary)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatusPill(
+                        text = if (diagnostics.isRefreshing) "Refreshing" else "Ready",
+                        color = if (diagnostics.isRefreshing) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+                if (diagnostics.lastError != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = diagnostics.lastError,
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(
+                    onClick = onRefresh,
+                    enabled = !diagnostics.isRefreshing,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(text = if (diagnostics.isRefreshing) "Refreshing..." else "Refresh diagnostics")
+                }
             }
         }
 
         item { SectionLabel("Device & firmware") }
         item {
             InfoCard(title = "Device") {
-                InfoRow("Manufacturer", Build.MANUFACTURER.ifBlank { "Unavailable" })
-                InfoRow("Brand", Build.BRAND.ifBlank { "Unavailable" })
-                InfoRow("Model", Build.MODEL.ifBlank { "Unavailable" })
-                InfoRow("Device", Build.DEVICE.ifBlank { "Unavailable" })
-                InfoRow("Product", Build.PRODUCT.ifBlank { "Unavailable" })
+                InfoRow("Manufacturer", device.manufacturer.orUnavailable())
+                InfoRow("Model", device.model.orUnavailable())
+                InfoRow("Codename", device.deviceCodename.orUnavailable())
+                InfoRow("SoC", device.soc.orUnavailable())
+                InfoRow("CPU / ABI", device.cpuArchitecture.orUnavailable())
             }
         }
         item {
             InfoCard(title = "Firmware") {
-                InfoRow("Android release", Build.VERSION.RELEASE ?: "Unavailable")
-                InfoRow("SDK / API", Build.VERSION.SDK_INT.toString())
-                InfoRow("Security patch", Build.VERSION.SECURITY_PATCH ?: "Unavailable")
-                InfoRow("Build display", Build.DISPLAY ?: "Unavailable")
-                InfoRow("Fingerprint", Build.FINGERPRINT ?: "Unavailable")
+                InfoRow("Android", device.androidVersion.orUnavailable())
+                InfoRow("API level", device.apiLevel.orUnavailable())
+                InfoRow("ROM / firmware", device.romFirmware.orUnavailable())
+                InfoRow("Security patch", device.securityPatch.orUnavailable())
+                InfoRow("Kernel", device.kernelVersion.orUnavailable())
             }
         }
 
         item { SectionLabel("Root environment") }
         item {
             InfoCard(title = "Root status") {
-                InfoRow("KernelSU / su", "Not checked")
-                InfoRow("Authorization", "Not requested")
-                InfoRow("Shell capability", "Unavailable (Phase 2C)")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatusPill(text = root.label(), color = root.status.color())
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                InfoRow("Authorization", root.label())
+                InfoRow("Detail", root.detail ?: root.status.defaultDetail())
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(
+                    onClick = onRequestRootAuthorization,
+                    enabled = !root.isChecking,
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(text = if (root.status == RootStatus.NOT_CHECKED) "Check root access" else "Recheck root access")
+                }
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "No root check is performed in Phase 2B.",
-                    style = MiuixTheme.textStyles.body2,
+                    text = "Root checks are read-only and run only when requested.",
+                    style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
@@ -70,15 +118,10 @@ fun DiagnosticsScreen(modifier: Modifier = Modifier) {
         item { SectionLabel("Display capabilities") }
         item {
             InfoCard(title = "Display") {
-                InfoRow("Supported modes", "Not checked")
-                InfoRow("Current mode / refresh", "Not checked")
-                InfoRow("HDR / density", "Not checked")
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Display capability inspection requires dedicated collectors and will be added later.",
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
+                InfoRow("Resolution", device.screenResolution.orUnavailable())
+                InfoRow("Density", device.screenDensity.orUnavailable())
+                InfoRow("Supported refresh rates", device.supportedRefreshRates.orUnavailable())
+                InfoRow("Current mode", device.currentDisplayMode.orUnavailable())
             }
         }
 
@@ -98,12 +141,29 @@ fun DiagnosticsScreen(modifier: Modifier = Modifier) {
 
         item { SectionLabel("System information") }
         item {
-            InfoCard(title = "Runtime") {
-                InfoRow("Supported ABIs", Build.SUPPORTED_ABIS.joinToString().ifBlank { "Unavailable" })
-                InfoRow("Hardware", Build.HARDWARE.ifBlank { "Unavailable" })
-                InfoRow("Board", Build.BOARD.ifBlank { "Unavailable" })
+            InfoCard(title = "Runtime & memory") {
+                InfoRow("Total RAM", device.totalRam.orUnavailable())
+                InfoRow("Available RAM", device.availableRam.orUnavailable())
+                InfoRow("SELinux", device.selinuxStatus.orUnavailable())
             }
         }
     }
 }
 
+private fun RootStatus.defaultDetail(): String = when (this) {
+    RootStatus.NOT_CHECKED -> "No root check has been performed."
+    RootStatus.CHECKING -> "Waiting for root authorization result."
+    RootStatus.ROOT_UNAVAILABLE -> "No root binary/shell was detected."
+    RootStatus.PERMISSION_DENIED -> "Permission was denied by the user or manager."
+    RootStatus.ROOT_GRANTED -> "Authorized root shell confirmed."
+    RootStatus.TIMEOUT -> "The root check timed out."
+    RootStatus.ERROR -> "The root check failed."
+}
+
+@Composable
+private fun RootStatus.color() = when (this) {
+    RootStatus.ROOT_GRANTED -> MiuixTheme.colorScheme.primary
+    RootStatus.CHECKING -> MiuixTheme.colorScheme.primary
+    RootStatus.PERMISSION_DENIED, RootStatus.TIMEOUT, RootStatus.ERROR -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+    RootStatus.ROOT_UNAVAILABLE, RootStatus.NOT_CHECKED -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+}

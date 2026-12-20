@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import dev.birrii.rui.domain.diagnostics.DiagnosticsSnapshot
 import dev.birrii.rui.domain.model.RuiConfig
 import dev.birrii.rui.domain.model.ThemeMode
 import dev.birrii.rui.feature.diagnostics.DiagnosticsScreen
@@ -33,7 +34,10 @@ import top.yukonga.miuix.kmp.icon.extended.Back
 @Composable
 fun RuiApp(
     config: RuiConfig,
+    diagnostics: DiagnosticsSnapshot,
     onThemeModeChange: (ThemeMode) -> Unit,
+    onRefreshDiagnostics: () -> Unit,
+    onRequestRootAuthorization: () -> Unit,
 ) {
     val tabs = RuiTab.entries
     val pagerState = rememberPagerState(pageCount = { tabs.size })
@@ -48,14 +52,8 @@ fun RuiApp(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = when {
-                    inTweakCategory -> tweaksCategory!!.label
-                    else -> "RUI-Tweak"
-                },
-                largeTitle = when {
-                    inTweakCategory -> tweaksCategory!!.label
-                    else -> "RUI-Tweak"
-                },
+                title = if (inTweakCategory && tweaksCategory != null) tweaksCategory.label else "RUI-Tweak",
+                largeTitle = if (inTweakCategory && tweaksCategory != null) tweaksCategory.label else "RUI-Tweak",
                 subtitle = when {
                     inTweakCategory -> "Approved feature catalog"
                     else -> currentTab.subtitle()
@@ -98,6 +96,8 @@ fun RuiApp(
             when (tabs[page]) {
                 RuiTab.HOME -> HomeScreen(
                     config = config,
+                    diagnostics = diagnostics,
+                    onRequestRootAuthorization = onRequestRootAuthorization,
                     modifier = pageModifier,
                 )
 
@@ -106,7 +106,13 @@ fun RuiApp(
                     modifier = pageModifier,
                 )
 
-                RuiTab.DIAGNOSTICS -> DiagnosticsScreen(modifier = pageModifier)
+                RuiTab.DIAGNOSTICS -> DiagnosticsScreen(
+                    diagnostics = diagnostics,
+                    onRefresh = onRefreshDiagnostics,
+                    onRequestRootAuthorization = onRequestRootAuthorization,
+                    modifier = pageModifier,
+                )
+
                 RuiTab.SETTINGS -> SettingsScreen(
                     config = config,
                     onThemeModeChange = onThemeModeChange,
