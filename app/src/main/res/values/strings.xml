@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">RUI-Tweak</string>
+    <string name="bootstrap_title">RUI-Tweak</string>
+    <string name="bootstrap_subtitle">Phase 2A bootstrap</string>
+    <string name="bootstrap_body">Foundation is ready. Diagnostics, root flows, and tweak actions are not enabled in this milestone.</string>
+    <string name="bootstrap_status">Miuix UI initialized</string>
+</resources>
