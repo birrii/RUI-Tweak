@@ -35,6 +35,7 @@ data class RuiConfig(
     val schemaVersion: Int = ConfigSchema.CURRENT_VERSION,
     val preferences: AppPreferences = AppPreferences(),
     val profiles: List<UserProfile> = listOf(UserProfile()),
+    val activeProfileId: String = "default",
     // Device-bound baselines/applied-state/transaction journals are intentionally separate
     // and must never be auto-imported or executed.
     val deviceState: DeviceState = DeviceState(),

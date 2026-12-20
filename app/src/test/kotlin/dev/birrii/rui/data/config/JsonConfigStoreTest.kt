@@ -58,7 +58,7 @@ class JsonConfigStoreTest {
         file.writeText(
             """
             {
-              "schemaVersion": 99,
+              "schemaVersion": 1,
               "preferences": {
                 "themeMode": "LIGHT",
                 "diagnosticsConsent": false,
@@ -84,5 +84,46 @@ class JsonConfigStoreTest {
         assertEquals(ConfigSchema.CURRENT_VERSION, loaded.config.schemaVersion)
         assertEquals(ThemeMode.LIGHT, loaded.config.preferences.themeMode)
         assertEquals("v", loaded.config.deviceState.baselines["k"])
+    }
+
+    @Test
+    fun load_unsupportedFutureSchemaDoesNotDowngradeOriginalFile() {
+        val dir = createTempDirectory(prefix = "rui-config").toFile()
+        val file = File(dir, "config/rui-config.json")
+        val parent = checkNotNull(file.parentFile)
+        parent.mkdirs()
+        val future = """
+            {
+              "schemaVersion": 999,
+              "preferences": { "themeMode": "DARK" }
+            }
+        """.trimIndent()
+        file.writeText(future)
+
+        val store = JsonConfigStore(file)
+        val loaded = store.load()
+
+        assertTrue(loaded.recoveredFromError)
+        assertTrue(loaded.unsupportedFutureSchema)
+        assertEquals(RuiConfig(), loaded.config)
+        // Original file must remain untouched (no silent downgrade).
+        assertEquals(future, file.readText())
+        assertTrue(File(parent, "rui-config.json.unsupported-schema-v999.bak").exists())
+    }
+
+    @Test
+    fun loadOrCreate_doesNotOverwriteUnsupportedFutureSchema() {
+        val dir = createTempDirectory(prefix = "rui-config").toFile()
+        val file = File(dir, "config/rui-config.json")
+        val parent = checkNotNull(file.parentFile)
+        parent.mkdirs()
+        val future = "{\n  \"schemaVersion\": 999,\n  \"preferences\": { \"themeMode\": \"DARK\" }\n}"
+        file.writeText(future)
+
+        val store = JsonConfigStore(file)
+        val loaded = store.loadOrCreate()
+
+        assertEquals(RuiConfig(), loaded)
+        assertEquals(future, file.readText())
     }
 }

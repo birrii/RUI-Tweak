@@ -6,6 +6,10 @@ import java.io.File
 import java.io.IOException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 class JsonConfigStore(
     private val file: File,
@@ -22,6 +26,16 @@ class JsonConfigStore(
             return recover("unreadable-config")
         }
 
+        val unsupported = detectUnsupportedSchema(text)
+        if (unsupported != null) {
+            backup("unsupported-schema-v$unsupported")
+            return RuiConfigLoadResult(
+                config = RuiConfig(),
+                recoveredFromError = true,
+                unsupportedFutureSchema = true,
+            )
+        }
+
         return try {
             val decoded = json.decodeFromString(RuiConfig.serializer(), text)
             RuiConfigLoadResult(config = migrate(decoded), recoveredFromError = false)
@@ -34,31 +48,54 @@ class JsonConfigStore(
 
     fun save(config: RuiConfig) {
         file.parentFile?.mkdirs()
-        val normalized = config.copy(schemaVersion = ConfigSchema.CURRENT_VERSION)
+        val normalized = normalize(config)
         val payload = json.encodeToString(RuiConfig.serializer(), normalized)
         atomicWrite(file, payload)
     }
 
     fun loadOrCreate(): RuiConfig {
         val result = load()
-        if (!file.exists() || result.recoveredFromError) {
+        if (!file.exists() || (result.recoveredFromError && !result.unsupportedFutureSchema)) {
             save(result.config)
         }
         return result.config
     }
 
+    private fun detectUnsupportedSchema(text: String): Int? {
+        val version = runCatching {
+            json.parseToJsonElement(text).jsonObject["schemaVersion"]?.jsonPrimitive?.intOrNull
+        }.getOrNull() ?: return null
+        return version.takeIf { it > ConfigSchema.CURRENT_VERSION }
+    }
+
     private fun recover(reason: String): RuiConfigLoadResult {
+        backup(reason)
+        return RuiConfigLoadResult(config = RuiConfig(), recoveredFromError = true)
+    }
+
+    private fun backup(reason: String) {
         val backup = File(file.parentFile, "${file.name}.$reason.bak")
         if (file.exists() && !backup.exists()) {
             runCatching { file.copyTo(backup, overwrite = false) }
         }
-        return RuiConfigLoadResult(config = RuiConfig(), recoveredFromError = true)
     }
 
     private fun migrate(config: RuiConfig): RuiConfig {
-        // Forward-compatible placeholder: unknown future fields are ignored by Json config;
-        // older/newer schema versions are normalized to the current portable schema.
-        return config.copy(schemaVersion = ConfigSchema.CURRENT_VERSION)
+        val version = config.schemaVersion
+        if (version <= 0) return normalize(config.copy(schemaVersion = ConfigSchema.CURRENT_VERSION))
+        // v1 is current; future v1->v2 migrations go here. Unknown newer versions are blocked earlier.
+        return normalize(config)
+    }
+
+    private fun normalize(config: RuiConfig): RuiConfig {
+        val activeId = config.activeProfileId.ifBlank { "default" }
+        val profiles = config.profiles.ifEmpty { listOf(dev.birrii.rui.domain.model.UserProfile()) }
+        val ensuredActive = if (profiles.any { it.id == activeId }) activeId else profiles.first().id
+        return config.copy(
+            schemaVersion = ConfigSchema.CURRENT_VERSION,
+            profiles = profiles,
+            activeProfileId = ensuredActive,
+        )
     }
 
     private fun atomicWrite(target: File, payload: String) {
@@ -94,4 +131,5 @@ class JsonConfigStore(
 data class RuiConfigLoadResult(
     val config: RuiConfig,
     val recoveredFromError: Boolean,
+    val unsupportedFutureSchema: Boolean = false,
 )
