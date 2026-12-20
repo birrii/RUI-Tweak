@@ -1,0 +1,53 @@
+# Local-only reference repositories (third-party research only; never commit)
+/references/
+
+# Android / Gradle build artifacts
+.gradle/
+**/build/
+**/.cxx/
+**/.externalNativeBuild/
+captures/
+*.apk
+*.aab
+*.ap_
+*.aar
+*.dex
+*.class
+
+# Local IDE configuration
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.fleet/
+*.swp
+*.swo
+
+# Local machine / SDK config
+local.properties
+
+# Signing keys and credentials
+*.jks
+*.keystore
+*.pem
+*.p12
+*.key
+keystore.properties
+signing.properties
+google-services.json
+service-account*.json
+
+# Temporary files and local caches
+.DS_Store
+Thumbs.db
+*.tmp
+*.temp
+*.log
+*.orig
+*.rej
+*.bak
+*.cache
+.tmp/
+temp/
+.cache/
