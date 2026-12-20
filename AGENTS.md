@@ -5,8 +5,9 @@ This file defines mandatory rules for all work in this repository.
 ## Project Status
 
 - Phase 1 (research and design) is complete. Final scope/architecture is documented but **not owner-approved for implementation** until the owner explicitly approves.
-- **Phase 2A bootstrap is owner-approved** (project/tooling/UI/config foundation only). This approval does **not** authorize tweak implementation, root actions, device modification, or Phase 2B+ milestones.
-- Do not implement Phase 2 application code beyond the approved Phase 2A bootstrap, run upstream/root scripts, apply tweaks, or perform device-modifying actions unless the user gives explicit approval in the conversation.
+- **Phase 2A bootstrap is owner-approved** (project/tooling/UI/config foundation only).
+- **Phase 2C root detection & read-only device diagnostics are owner-approved** (explicit root authorization check via libsu, read-only device diagnostics, no tweak behavior). This approval does **not** authorize tweak implementation, system property/settings modifications, mount operations, upstream script execution, security-protection bypasses, background privileged services, or Phase 2D/Phase 3.
+- Do not implement Phase 2/3 application code beyond the approved Phase 2A+2C scope, run upstream/root scripts, apply tweaks, or perform device-modifying actions unless the user gives explicit approval in the conversation.
 - Receiving or reading handoff/research documents is not approval to implement.
 
 ## Finalized Scope & Architecture (owner decisions — canonical)
@@ -79,3 +80,4 @@ This file defines mandatory rules for all work in this repository.
 - Prefer public Android APIs for device diagnostics whenever possible.
 - Never hardcode target device specifications into application logic.
 - Preserve SELinux Enforcing and all platform security protections.
+
