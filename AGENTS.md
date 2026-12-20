@@ -47,6 +47,24 @@ This file defines mandatory rules for all work in this repository.
 - Before every commit/push, review the staged file list and confirm `references/` and `diagnostics/` remain local-only and untracked.
 - Do not commit signing keys, credentials, `local.properties`, IDE-local files, build outputs, or temporary caches.
 
+## Atomic Commit Policy
+
+- Commit changes immediately after completing each small, coherent, and independently verifiable unit of work.
+- NEVER accumulate an entire development phase into one large commit.
+- Review `git status`, `git diff`, and `git diff --staged` before committing.
+- Stage files or individual diff hunks selectively according to the purpose of each commit.
+- Separate unrelated changes, even when they occur within the same file.
+- Group multiple files only when they belong to the same logical change.
+- Keep features, bug fixes, refactoring, dependency changes, documentation, and tests appropriately separated.
+- Every implementation commit should leave the affected code in a consistent and preferably buildable state.
+- Do not create artificial one-file commits when multiple files form an inseparable change.
+- Use Conventional Commits with concise, descriptive commit messages.
+- Never include unrelated pre-existing workspace changes.
+- Never stage or commit `references/`, `diagnostics/`, credentials, build artifacts, or local archives.
+- Do not squash completed atomic commits into large batches.
+- Commit continuously during development rather than postponing commits until the end of a milestone.
+- Local commits are authorized for completed units of work. Remote pushes remain subject to owner approval.
+
 ## Source Code Documentation Style
 
 - In application/source code, keep comments and code docs short, direct, and non-rambling. Explain only non-obvious intent, constraints, or safety reasoning.
@@ -61,4 +79,3 @@ This file defines mandatory rules for all work in this repository.
 - Prefer public Android APIs for device diagnostics whenever possible.
 - Never hardcode target device specifications into application logic.
 - Preserve SELinux Enforcing and all platform security protections.
-
