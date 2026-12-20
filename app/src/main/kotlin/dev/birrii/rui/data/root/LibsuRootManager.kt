@@ -120,13 +120,9 @@ class LibsuRootManager(
         }
     }
 
-    private suspend fun awaitMainShell(): Shell {
-        val cached = Shell.getCachedShell()
-        if (cached != null) return cached
-        return suspendCancellableCoroutine { cont ->
-            Shell.getShell { shell ->
-                if (cont.isActive) cont.resume(shell)
-            }
+    private suspend fun awaitMainShell(): Shell = suspendCancellableCoroutine { cont ->
+        Shell.getShell { shell ->
+            if (cont.isActive) cont.resume(shell)
         }
     }
 
@@ -145,3 +141,4 @@ class LibsuRootManager(
         val stderr: List<String>,
     )
 }
+
